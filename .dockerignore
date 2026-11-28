@@ -1,0 +1,9 @@
+.venv/
+.git/
+__pycache__/
+*.pyc
+*.sqlite3
+dast-report.html
+dast-report.json
+sast-report.json
+dependency-report.json
