@@ -8,6 +8,7 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 git branch: 'main',
@@ -18,11 +19,14 @@ pipeline {
         stage('SAST Scan') {
             steps {
                 sh '''
-                    if command -v semgrep >/dev/null 2>&1; then
-                        semgrep scan --config auto --json --output sast-report.json . || true
-                    else
-                        echo "Semgrep is not installed"
-                    fi
+                    python3 -m venv /tmp/mediplus-sast-venv
+
+                    /tmp/mediplus-sast-venv/bin/pip install semgrep
+
+                    /tmp/mediplus-sast-venv/bin/semgrep scan \
+                    --config auto \
+                    --json \
+                    --output sast-report.json . || true
                 '''
             }
         }
@@ -30,8 +34,14 @@ pipeline {
         stage('Dependency Scan') {
             steps {
                 sh '''
-                    python3 -m pip install --user pip-audit
-                    python3 -m pip_audit -r requirements.txt -f json -o dependency-report.json || true
+                    python3 -m venv /tmp/mediplus-audit-venv
+
+                    /tmp/mediplus-audit-venv/bin/pip install pip-audit
+
+                    /tmp/mediplus-audit-venv/bin/pip-audit \
+                    -r requirements.txt \
+                    -f json \
+                    -o dependency-report.json || true
                 '''
             }
         }
@@ -40,17 +50,29 @@ pipeline {
             steps {
                 sh '''
                     docker build -t mediplus:${IMAGE_TAG} .
-                    docker tag mediplus:${IMAGE_TAG} ${ECR_REPO}:${IMAGE_TAG}
+
+                    docker tag mediplus:${IMAGE_TAG} \
+                    ${ECR_REPO}:${IMAGE_TAG}
                 '''
             }
         }
 
-        stage('ECR Login and Push') {
+        stage('ECR Login') {
             steps {
                 sh '''
-                    aws ecr get-login-password --region ${AWS_REGION} |
-                    docker login --username AWS --password-stdin ${ECR_REPO%/*}
+                    aws ecr get-login-password \
+                    --region ${AWS_REGION} |
+                    docker login \
+                    --username AWS \
+                    --password-stdin \
+                    265183279684.dkr.ecr.us-east-1.amazonaws.com
+                '''
+            }
+        }
 
+        stage('Push to ECR') {
+            steps {
+                sh '''
                     docker push ${ECR_REPO}:${IMAGE_TAG}
                 '''
             }
@@ -59,10 +81,16 @@ pipeline {
 
     post {
         success {
-            echo 'Mediplus Pipeline Completed Successfully!'
+            echo 'Mediplus DevSecOps Pipeline SUCCESS!'
+            echo 'Docker image pushed to AWS ECR.'
         }
+
         failure {
-            echo 'Mediplus Pipeline Failed. Check Console Output.'
+            echo 'Mediplus Pipeline FAILED. Check Console Output.'
+        }
+
+        always {
+            echo 'Mediplus Pipeline Execution Completed.'
         }
     }
 }
