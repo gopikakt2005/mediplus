@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mediplus
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mediplus
+  template:
+    metadata:
+      labels:
+        app: mediplus
+    spec:
+      imagePullSecrets:
+        - name: ecr-secret
+      containers:
+        - name: mediplus
+          image: 265183279684.dkr.ecr.us-east-1.amazonaws.com/mediplus:v1
+          ports:
+            - containerPort: 8000
+          imagePullPolicy: Always
